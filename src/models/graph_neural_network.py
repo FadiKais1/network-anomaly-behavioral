@@ -1,5 +1,5 @@
 """
-gnn.py
+graph_neural_network.py
 ======
 Advanced exploratory model (realized future work): a Graph Neural Network
 applied to a k-NN SIMILARITY graph of network flows.
