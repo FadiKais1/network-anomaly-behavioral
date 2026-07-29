@@ -1,0 +1,18 @@
+# data and heavy artifacts are not committed
+data/raw/
+data/processed/
+outputs/models/
+outputs/figures/
+outputs/reports/
+*.joblib
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# latex build
+report/*.aux
+report/*.log
+report/*.out
+report/*.pdf
+.DS_Store

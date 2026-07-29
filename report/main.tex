@@ -1,0 +1,738 @@
+\documentclass[10pt,twocolumn]{article}
+
+% =========================================================
+% PACKAGES
+% =========================================================
+\usepackage[margin=0.82in,columnsep=0.28in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[labelfont=bf,font=small,skip=3pt]{caption}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{microtype}
+\usepackage{balance}
+
+% =========================================================
+% TYPOGRAPHY AND SPACING
+% =========================================================
+\titleformat{\section}
+  {\normalfont\large\bfseries}
+  {\thesection.}{0.5em}{\MakeUppercase}
+
+\titleformat{\subsection}
+  {\normalfont\normalsize\bfseries}
+  {\thesubsection.}{0.5em}{}
+
+\titlespacing*{\section}
+  {0pt}{1.15ex plus 0.2ex minus 0.1ex}{0.45ex}
+
+\titlespacing*{\subsection}
+  {0pt}{0.85ex plus 0.2ex minus 0.1ex}{0.35ex}
+
+\setlist[itemize]{
+  leftmargin=1.35em,
+  itemsep=1pt,
+  topsep=2pt,
+  parsep=0pt,
+  partopsep=0pt
+}
+
+\setlength{\floatsep}{6pt plus 1pt minus 1pt}
+\setlength{\textfloatsep}{7pt plus 1pt minus 1pt}
+\setlength{\intextsep}{6pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.08}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\urlstyle{same}
+\raggedbottom
+
+% =========================================================
+% VALUES TO UPDATE BEFORE SUBMISSION
+% =========================================================
+\newcommand{\githuburl}{https://github.com/YOUR-USERNAME/YOUR-REPO}
+
+% =========================================================
+% DOCUMENT
+% =========================================================
+\begin{document}
+
+% =========================================================
+% TITLE AND ABSTRACT
+% =========================================================
+\twocolumn[
+\begin{@twocolumnfalse}
+
+\begin{center}
+{\LARGE\bfseries
+Improving Network Anomaly Detection Using Behavioral Features:
+A Cross-Dataset Study\par}
+\vspace{0.65em}
+{\large Fadi Kees\par}
+\vspace{0.25em}
+{\normalsize
+Data Science Laboratory, University of Haifa, Israel
+\quad ID: 324222512\par}
+\vspace{0.75em}
+\end{center}
+
+\begin{quote}
+\noindent\textbf{Abstract.}
+Network intrusion detection systems must identify malicious traffic while
+maintaining a sufficiently low false-positive rate for practical use. This
+study evaluates whether behavioral flow characteristics provide stronger
+detection signals than categorical flow-context variables. Three benchmark
+datasets spanning approximately two decades---NSL-KDD, UNSW-NB15, and
+CICIDS2017---are harmonized into a unified dataset of 431,286 labeled network
+flows. The final representation contains 22 behavioral model inputs and 16
+encoded contextual inputs. Six models spanning five learning paradigms are
+evaluated on behavioral, non-behavioral, and combined feature sets.
+
+Four complementary analyses---mutual-information ranking, feature-set
+ablation, SHAP attribution, and an unsupervised autoencoder---consistently
+indicate that behavioral variables contain most of the predictive signal. A
+tuned Random Forest achieves an $F_1$-score of 97.5\% with a false-positive rate
+of 0.75\%. Behavioral variables account for 86.5\% of the total mean absolute
+SHAP attribution magnitude, whereas non-behavioral variables alone produce
+approximately 68\% $F_1$ with a false-positive rate more than twenty times
+higher. Behavioral features also detect approximately 40\% of attack types
+absent from training. However, leave-one-dataset-out evaluation reveals a
+substantial decline when transferring to a completely unseen network source.
+The results therefore demonstrate strong in-distribution discrimination but
+limited zero-shot cross-network generalization.
+
+\vspace{0.45em}
+\noindent\textbf{Keywords:}
+network intrusion detection, behavioral features, anomaly detection,
+cross-dataset generalization, explainable machine learning.
+\end{quote}
+
+\vspace{0.7em}
+\end{@twocolumnfalse}
+]
+
+% =========================================================
+% 1. INTRODUCTION
+% =========================================================
+\section{Introduction}
+
+Network intrusion detection generally follows two approaches.
+\emph{Signature-based detection} matches traffic against known attack patterns
+and is therefore precise but limited when attacks are previously unseen.
+\emph{Anomaly-based detection} models normal behavior and flags deviations,
+allowing it to detect novel activity but often producing many false alarms.
+This high false-positive rate remains one of the principal obstacles to
+practical deployment.
+
+This project investigates whether attacks can be identified more reliably from
+\emph{how traffic behaves} than from its categorical connection context.
+Behavioral variables describe packet volume, transfer intensity,
+inter-arrival timing, service diversity, and connection-error rates. In
+contrast, contextual variables describe categories such as the service used or
+the state of the connection.
+
+The central research question is:
+
+\begin{quote}
+\emph{How can behavioral network features improve the detection of malicious
+traffic while reducing false positives, and how much do they contribute beyond
+non-behavioral flow-context features?}
+\end{quote}
+
+The analysis addresses three sub-questions:
+\begin{itemize}
+  \item \textbf{SQ1:} Which variables contribute most to attack detection?
+  \item \textbf{SQ2:} Can behavioral patterns detect attack types absent from
+  training?
+  \item \textbf{SQ3:} How much can behavioral modeling reduce the
+  false-positive rate?
+\end{itemize}
+
+\subsection{Scope and Revisions}
+
+An earlier project stage established the initial merged dataset, a 13-variable
+behavioral schema, feature ranking, and four baseline models, and was reviewed.
+In response to that feedback, the final study adds structured range-constrained
+imputation, two-method outlier analysis, an
+expanded 22-input behavioral representation, a 16-column contextual baseline,
+an autoencoder, a feature-similarity GraphSAGE model, SHAP attribution,
+five-fold cross-validation, unseen-attack testing, and leave-one-dataset-out
+evaluation.
+
+% =========================================================
+% 2. DATA
+% =========================================================
+\section{Data and Feature Design}
+
+Three public benchmark datasets are used:
+\textbf{NSL-KDD}~\cite{nslkdd},
+\textbf{UNSW-NB15}~\cite{unsw}, and
+\textbf{CICIDS2017}~\cite{cicids}. Each dataset contains network-flow records
+with a binary normal/attack label, but they differ in collection year, feature
+schema, traffic environment, and attack distribution.
+
+Large datasets are stratified-sampled to 200,000 flows before merging. After
+duplicate removal, the final unified dataset contains 431,286 flows with an
+attack rate of 17.6\%.
+
+\begin{table}[!t]
+\caption{Source datasets and records used in the unified analysis.}
+\label{tab:data}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.1pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Dataset & Year & Raw rows & Used & Attack \% \\
+\midrule
+NSL-KDD & 1999 & 125{,}973 & 125{,}973 & 46.5 \\
+UNSW-NB15 & 2015 & 2{,}540{,}044 & 200{,}000 & 12.6 \\
+CICIDS2017 & 2017 & 2{,}830{,}743 & 200{,}000 & 19.7 \\
+\midrule
+\textbf{Unified} & --- & 525{,}973 & \textbf{431{,}286} & \textbf{17.6} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Unified Behavioral Representation}
+
+Semantically comparable measurements are translated into a shared
+representation. The final behavioral set contains 22 model-input columns
+covering traffic volume, packet counts, mean packet size, duration,
+inter-arrival statistics, byte and packet rates, host/service concentration,
+SYN and reset error rates, and encoded protocol categories.
+
+Most added measurements are available in at least two source datasets. The main
+exception is \texttt{serror\_rate}, which is retained because of its security
+relevance but is treated explicitly as an imputation-related limitation.
+Following the course categorization, protocol type is included in the
+behavioral family even though it is categorical.
+
+\begin{table}[!t]
+\caption{Behavioral feature groups and their anomaly-detection relevance.}
+\label{tab:features}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabularx}{\columnwidth}{@{}p{1.22cm}p{2.25cm}Y@{}}
+\toprule
+Group & Representative inputs & Meaning and detection relevance \\
+\midrule
+Volume &
+\texttt{src/dst\_bytes}, \texttt{src/dst\_pkts} &
+Traffic and packet quantities in each direction; extreme or asymmetric values
+may indicate probing, flooding, or unusual data movement. \\
+Packet size &
+\texttt{src/dst\_mean\_pkt} &
+Average packet size; unusual values may distinguish scans, automated control
+traffic, and bulk transfers. \\
+Rate &
+\texttt{byte\_rate}, \texttt{packet\_rate} &
+Transfer intensity; sudden increases may indicate denial-of-service activity
+or automated bursts. \\
+Timing &
+\texttt{duration}, \texttt{iat\_mean}, \texttt{iat\_std} &
+Flow lifetime and packet timing; short gaps or irregular timing may reveal
+flooding and automated communication. \\
+Host/service &
+\texttt{dst\_host\_count}, service-rate variables &
+Destination activity and service concentration; high diversity may indicate
+scanning, while repeated concentration may indicate targeted activity. \\
+Errors &
+\texttt{serror\_rate}, \texttt{rerror\_rate} &
+SYN- and reset-related failures; elevated rates may identify half-open scans,
+rejected connections, or SYN flooding. \\
+Protocol &
+\texttt{protocol\_type\_*} &
+Encoded communication mechanism, included in the behavioral family according
+to the course categorization. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Non-Behavioral Baseline}
+
+The non-behavioral baseline is constructed from two original categorical
+variables: service category and connection state. After one-hot encoding, they
+produce 16 model-input columns. The experimental design therefore compares 22
+behavioral inputs, 16 contextual inputs, and 38 combined inputs. A
+source-dataset identifier is retained only for auditing and missingness
+reconstruction and is excluded from model training.
+
+\subsection{Data Challenges}
+
+The principal challenges are different source attack distributions,
+structural missingness, and duplicate flows. Source attack rates range from
+approximately 6.6\% to 46.5\%, several variables are unavailable in one or more
+source schemas, and 94,687 duplicate rows (18.0\% of the merged sample) are
+removed.
+
+% Force the full-width feature table to be placed before Section 3.
+
+% =========================================================
+% 3. PREPROCESSING
+% =========================================================
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[
+    width=0.96\textwidth,
+    trim=8 8 8 8,
+    clip
+]{pipeline.png}
+\caption{
+End-to-end experimental workflow. The three source datasets are harmonized,
+cleaned, imputed, and analyzed for outliers before model development. SMOTE,
+mutual-information ranking, hyperparameter tuning, and cross-validation are
+restricted to the training partition; final performance is measured on the
+untouched held-out test set.
+}
+\label{fig:pipeline}
+\end{figure*}
+
+\section{Preprocessing Pipeline}
+\label{sec:pre}
+
+Figure~\ref{fig:pipeline} summarizes the complete leakage-aware workflow.
+Dataset harmonization and exact-duplicate removal are performed before the
+split. All model-dependent transformations, balancing, feature ranking, and
+model selection are learned from training data only.
+
+\subsection{Cleaning and Transformation}
+
+Infinite values are converted to missing markers, and strongly right-skewed
+volume and rate measurements are transformed using $\log(1+x)$. Real zeros
+remain unchanged because zero traffic or zero errors may represent valid
+network observations.
+
+\subsection{Structural Missingness and Imputation}
+
+Approximately 1.33 million cells are structurally missing because a measurement
+is absent from one or more source schemas. Source metadata distinguishes genuine
+zero values from zeros that represent an unavailable measurement. To compare
+imputation methods, 10\% of known values are masked and reconstructed using
+$k$-nearest neighbors, MICE, mean imputation, and median imputation.
+
+\begin{table}[!t]
+\caption{Imputation-method comparison on masked observed values. Lower relative RMSE is preferable.}
+\label{tab:imputation}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.1pt}
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Method & Relative RMSE & Final role \\
+\midrule
+$k$-NN ($k=5$) & \textbf{1.00} & Accuracy reference \\
+Mean & 1.68 & Rejected \\
+Median & 1.71 & Rejected \\
+MICE & 1.90 & \textbf{Full-scale method} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Although $k$-NN produces the lowest masked-cell error, it is not practical for
+the complete 431,286-row pipeline within the available resources. MICE~\cite{mice}
+is therefore selected as the full-scale method. Unlike mean or median
+imputation---which ignore inter-feature relationships---MICE is multivariate: it
+conditions each missing value on the other observed features, which is more
+appropriate for structurally missing measurements that correlate with variables
+still present. Each imputed value
+is constrained to the valid range observed for that variable in the training
+data, preventing invalid estimates such as rates above one.
+
+\subsection{Outlier Analysis}
+
+The $1.5\times$IQR rule and the z-score criterion $|z|>3$ are both applied. The
+IQR rule is used as the primary descriptive detector because network-flow
+variables remain skewed and heavy-tailed; z-score detection is retained as a
+sensitivity comparison. Neither method is used to delete valid observations,
+because extreme traffic may represent the attack signal. For the most
+outlier-heavy analyzed variable, 60.5\% of flagged observations belong to the
+attack class.
+
+\subsection{Class Imbalance}
+
+The unified data contains approximately 4.7 normal flows for every attack flow.
+SMOTE~\cite{smote} is applied only to the training partition, while the held-out
+test set retains its original class distribution.
+
+
+% =========================================================
+% 4. MODELS
+% =========================================================
+\section{Machine-Learning Models}
+
+Six models spanning five learning paradigms are evaluated.
+
+\begin{table}[!t]
+\caption{Models and their experimental roles.}
+\label{tab:models}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}p{1.75cm}p{5.35cm}@{}}
+\toprule
+Model & Role in the study \\
+\midrule
+Isolation Forest~\cite{iforest} & Label-free unsupervised anomaly baseline. \\
+Naive Bayes & Low-complexity probabilistic baseline. \\
+Random Forest~\cite{rf} & Nonlinear supervised tree ensemble for tabular flows. \\
+XGBoost~\cite{xgboost} & Gradient-boosted tree baseline for structured data. \\
+Autoencoder & Reconstruction model trained only on normal traffic. \\
+GraphSAGE~\cite{graphsage} & Feature-similarity graph experiment using local flow neighborhoods. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The autoencoder is trained only on normal traffic by minimizing
+\begin{equation}
+\mathcal{L}=\sum_{x:y=0}\lVert x-g(x)\rVert_2^2,
+\end{equation}
+where $g(x)$ is the reconstructed flow. A flow is classified as anomalous when
+\begin{equation}
+\lVert x-g(x)\rVert_2^2>\tau,
+\end{equation}
+with threshold $\tau$ calibrated on training data.
+
+The graph model uses a two-layer GraphSAGE-style network over a
+$k$-nearest-neighbor similarity graph, where each flow is connected to its
+$k=10$ nearest flows in feature space. It is therefore a
+\emph{feature-similarity graph experiment}, not a true host-communication graph.
+
+\begin{table}[!t]
+\caption{Key hyperparameters tuned for the supervised ensembles.}
+\label{tab:tuning}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}p{1.55cm}p{5.55cm}@{}}
+\toprule
+Model & Tuned parameters \\
+\midrule
+Random Forest & \texttt{n\_estimators}, \texttt{max\_depth},
+\texttt{min\_samples\_split}, \texttt{min\_samples\_leaf},
+\texttt{max\_features}, and \texttt{class\_weight}. \\
+XGBoost & \texttt{n\_estimators}, \texttt{max\_depth},
+\texttt{learning\_rate}, \texttt{subsample}, and
+\texttt{colsample\_bytree}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Complete search grids and selected configurations are provided in the project
+repository.
+
+% =========================================================
+% 5. FEATURE SELECTION
+% =========================================================
+\section{Feature Selection}
+
+Feature relevance is evaluated using mutual information,
+\begin{equation}
+I(X;Y)=\sum_{x,y}p(x,y)\log\frac{p(x,y)}{p(x)p(y)},
+\end{equation}
+which captures nonlinear dependence between each model input and the attack
+label.
+
+Behavioral variables dominate the ranking: the top four variables and eight of
+the top ten are behavioral. The newly added \texttt{byte\_rate},
+\texttt{packet\_rate}, and \texttt{iat\_std} rank fifth, tenth, and twelfth,
+respectively. The mean behavioral rank is 13.6, compared with 27.6 for
+non-behavioral variables. Mutual information is used as filter-based evidence;
+the principal experiment is a controlled comparison of behavioral,
+non-behavioral, and combined feature families.
+
+\begin{figure}[!t]
+\centering
+\IfFileExists{mi_top15.png}{
+  \includegraphics[width=0.96\columnwidth,trim=8 5 8 5,clip]{mi_top15.png}
+}{
+  \includegraphics[width=0.96\columnwidth,trim=8 5 8 5,clip]{unified_enriched_selected_features_mi.png}
+}
+\caption{Mutual-information ranking with the attack label. Behavioral variables occupy most of the highest positions.}
+\label{fig:mi}
+\end{figure}
+
+% =========================================================
+% 6. RESULTS
+% =========================================================
+\section{Performance Evaluation and Results}
+
+Models are evaluated using accuracy, precision, recall, $F_1$, and the
+false-positive rate
+\begin{equation}
+\mathrm{FPR}=\frac{FP}{FP+TN}.
+\end{equation}
+FPR is central to SQ3 because excessive false alarms can make an otherwise
+accurate detector impractical.
+
+\begin{table}[!t]
+\caption{Held-out test performance. Higher $F_1$ and lower FPR are preferable.}
+\label{tab:results}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Behavioral} & \multicolumn{2}{c}{Combined} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & $F_1$ & FPR & $F_1$ & FPR \\
+\midrule
+Isolation Forest & 41.1 & 12.70 & 43.7 & 11.90 \\
+Autoencoder & 75.8 & 8.68 & 67.7 & 2.60 \\
+Naive Bayes & 65.0 & 7.14 & 64.7 & 11.50 \\
+Random Forest & 97.0 & 0.83 & \textbf{97.5} & \textbf{0.75} \\
+XGBoost & 96.9 & 0.99 & 97.0 & 0.97 \\
+GraphSAGE & 91.3 & 2.90 & 93.3 & 2.35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Four findings emerge:
+\begin{itemize}
+  \item \textbf{Behavioral inputs carry most of the detection signal.}
+  Tree ensembles achieve approximately 97\% $F_1$ with less than 1\% FPR.
+  \item \textbf{Non-behavioral inputs are substantially weaker.}
+  The strongest contextual-only model reaches approximately 68\% $F_1$ and
+  around 17\% FPR.
+  \item \textbf{Contextual inputs add little.}
+  The combined Random Forest improves by approximately 0.5 $F_1$ points over
+  the behavioral-only model.
+  \item \textbf{The conclusion is not tied to one model family.}
+  Behavioral inputs also support strong autoencoder and graph-model results.
+\end{itemize}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.96\columnwidth,trim=5 5 5 5,clip]{threeway_f1.png}
+\caption{Three-way feature-set comparison. Behavioral and combined tree models perform similarly, while non-behavioral inputs alone are much weaker.}
+\label{fig:threeway}
+\end{figure}
+
+\subsection{Cross-Validation}
+
+Five-fold cross-validation confirms stable supervised performance. Combined
+Random Forest obtains $96.94\%\pm0.30\%$ mean $F_1$, while combined XGBoost
+obtains $96.80\%\pm0.20\%$. Moving from the Isolation Forest baseline to the
+tuned tree ensembles reduces FPR from approximately 12\% to below 1\%.
+Complete accuracy, precision, recall, $F_1$, FPR, and confusion-matrix outputs
+for every model and feature set are provided in the repository.
+
+% =========================================================
+% 7. SHAP
+% =========================================================
+\section{Feature Analysis and SHAP Attribution}
+
+For attribution analysis, SHAP~\cite{shap} is computed on the combined XGBoost
+model, whose supervised performance is close to the best Random Forest.
+Behavioral variables account for 86.5\% of the total mean absolute SHAP
+attribution magnitude in the held-out sample, compared with 13.5\% for
+non-behavioral variables.
+
+The dominant variables include \texttt{dst\_mean\_pkt}, \texttt{src\_bytes}, and
+\texttt{dst\_srv\_rate}, representing packet-size, traffic-volume, and
+service-concentration patterns associated with scanning, flooding, or unusual
+transfer behavior. The newly added \texttt{iat\_std} and \texttt{byte\_rate}
+also appear among the important inputs, and \texttt{service\_cat\_dns} provides
+one notable contextual signal.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.98\columnwidth,trim=8 5 8 5,clip]{combined_xgboost_shap_bar.png}
+\caption{Mean absolute SHAP attribution for the combined XGBoost model. Behavioral variables dominate the explanation.}
+\label{fig:shap}
+\end{figure}
+
+% =========================================================
+% 8. GENERALIZATION
+% =========================================================
+\section{Unseen-Attack and Cross-Dataset Evaluation}
+
+\subsection{Unseen Attack Types}
+
+To evaluate SQ2, the model is trained on KDDTrain+ and tested on attack types
+that appear only in KDDTest+. Behavioral inputs detect 37.9\% of these
+previously unseen attacks, compared with approximately 77\% recall for known
+attack types.
+
+\begin{table}[!t]
+\caption{Recall on known and previously unseen attack types.}
+\label{tab:unseen}
+\centering
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Evaluation subset & Recall \\
+\midrule
+Known attack types & 77.0\% \\
+Previously unseen attack types & 37.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This result demonstrates genuine but partial transfer: behavioral patterns
+capture some properties shared by unseen attacks, but novel attacks remain
+substantially more difficult than attack types represented during training.
+
+\subsection{Leave-One-Dataset-Out Evaluation}
+
+The main 97\% result is an \emph{in-distribution} result because every source
+dataset contributes flows to both the training and held-out test partitions.
+To test transfer to a completely unseen source, leave-one-dataset-out evaluation
+trains on two datasets and evaluates on the third.
+
+\begin{table}[!t]
+\caption{Leave-one-dataset-out cross-network generalization ($F_1$, \%).}
+\label{tab:lodo}
+\centering
+\small
+\setlength{\tabcolsep}{5.2pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Held-out dataset & Behavioral & Combined \\
+\midrule
+NSL-KDD & 2.8 & 3.9 \\
+CICIDS2017 & 40.7 & 30.6 \\
+UNSW-NB15 & 4.6 & 5.2 \\
+\midrule
+\textbf{Mean} & \textbf{16.0} & \textbf{13.2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Per-source normalization does not recover the lost performance, indicating
+genuine distribution shift rather than a simple scale mismatch. The datasets
+differ in traffic behavior, collection design, attack taxonomy, and feature
+availability. Notably, behavioral inputs transfer slightly better than the
+combined set (mean $F_1$ 16.0\% versus 13.2\%); adding contextual variables,
+which are partly source-specific, does not help and can mildly hurt transfer.
+This mirrors the autoencoder result, where behavioral inputs also outperform the
+combined set, and reinforces that the contextual variables carry little
+network-invariant signal. Strong pooled performance therefore does not imply
+reliable zero-shot deployment on an unseen network.
+
+% =========================================================
+% 9. DISCUSSION
+% =========================================================
+\section{Discussion and Limitations}
+
+Mutual-information ranking, feature-family ablation, SHAP attribution, and the
+autoencoder consistently indicate that behavioral variables contain most of
+the predictive signal within the pooled multi-source distribution. The practical
+implication is that \emph{how a flow behaves} is substantially more informative
+than its service or connection-state category in the current setting.
+
+Several limitations remain:
+\begin{itemize}
+  \item \textbf{Structural imputation.} Some variables, particularly
+  \texttt{serror\_rate}, are missing for a large proportion of the unified data.
+  \item \textbf{Residual source confounding.} Some encoded categories correlate
+  with dataset source even though the source identifier itself is excluded.
+  \item \textbf{In-distribution main evaluation.} The pooled random split uses
+  the same source mixture in training and test data.
+  \item \textbf{Reduced source samples.} UNSW-NB15 and CICIDS2017 are sampled
+  for computational tractability.
+  \item \textbf{Graph construction.} GraphSAGE uses a feature-similarity graph
+  rather than a true host-to-host communication graph.
+\end{itemize}
+
+% =========================================================
+% 10. CONCLUSION
+% =========================================================
+\section{Conclusion and Future Work}
+
+Behavioral network variables provide strong attack discrimination within the
+pooled multi-source distribution. The best combined Random Forest achieves an
+$F_1$-score of 97.5\% with a false-positive rate of 0.75\%. Behavioral variables
+dominate mutual-information ranking and account for 86.5\% of the total mean
+absolute SHAP attribution magnitude.
+
+The analysis also demonstrates partial detection of attack types absent from
+training. However, leave-one-dataset-out performance decreases substantially,
+showing that high pooled performance does not automatically transfer to a
+completely unseen network environment. Future work should prioritize temporal
+evaluation, domain adaptation, validation on live traffic, sensitivity analysis
+for heavily imputed variables, and a true host-communication graph model.
+
+% =========================================================
+% CODE AND DECLARATION
+% =========================================================
+\section*{Code Availability}
+All project code, experiment configurations, and generated results are available
+at \url{\githuburl}.
+
+\section*{Declaration}
+\noindent\textbf{Conflict of Interest:} The author declares no conflict of interest.
+
+\medskip
+\noindent\textbf{Author Contribution:}
+Fadi Kees---conceptualization, methodology, software, data curation,
+experimentation, analysis, visualization, and writing.
+
+% =========================================================
+% REFERENCES
+% =========================================================
+\balance
+\begin{thebibliography}{10}
+\small
+
+\bibitem{nslkdd}
+M. Tavallaee, E. Bagheri, W. Lu, and A. Ghorbani,
+``A detailed analysis of the KDD CUP 99 data set,''
+in \emph{IEEE Symposium on Computational Intelligence for Security and
+Defense Applications}, 2009.
+
+\bibitem{unsw}
+N. Moustafa and J. Slay,
+``UNSW-NB15: a comprehensive data set for network intrusion detection systems,''
+in \emph{Military Communications and Information Systems Conference}, 2015.
+
+\bibitem{cicids}
+I. Sharafaldin, A. Lashkari, and A. Ghorbani,
+``Toward generating a new intrusion detection dataset and intrusion traffic
+characterization,'' in \emph{International Conference on Information Systems
+Security and Privacy}, 2018.
+
+\bibitem{iforest}
+F. T. Liu, K. M. Ting, and Z.-H. Zhou,
+``Isolation forest,'' in \emph{IEEE International Conference on Data Mining}, 2008.
+
+\bibitem{rf}
+L. Breiman, ``Random forests,'' \emph{Machine Learning},
+vol. 45, no. 1, pp. 5--32, 2001.
+
+\bibitem{xgboost}
+T. Chen and C. Guestrin,
+``XGBoost: a scalable tree boosting system,''
+in \emph{ACM SIGKDD International Conference on Knowledge Discovery and Data
+Mining}, 2016.
+
+\bibitem{smote}
+N. V. Chawla, K. Bowyer, L. Hall, and W. Kegelmeyer,
+``SMOTE: synthetic minority over-sampling technique,''
+\emph{Journal of Artificial Intelligence Research}, vol. 16, pp. 321--357, 2002.
+
+\bibitem{mice}
+S. van Buuren and K. Groothuis-Oudshoorn,
+``mice: multivariate imputation by chained equations in R,''
+\emph{Journal of Statistical Software}, vol. 45, no. 3, pp. 1--67, 2011.
+
+\bibitem{graphsage}
+W. Hamilton, Z. Ying, and J. Leskovec,
+``Inductive representation learning on large graphs,''
+in \emph{Advances in Neural Information Processing Systems}, 2017.
+
+\bibitem{shap}
+S. Lundberg and S.-I. Lee,
+``A unified approach to interpreting model predictions,''
+in \emph{Advances in Neural Information Processing Systems}, 2017.
+
+\end{thebibliography}
+\end{document}

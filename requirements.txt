@@ -1,0 +1,15 @@
+# Core
+numpy
+pandas
+scipy
+scikit-learn
+# Models
+xgboost
+imbalanced-learn
+# Explainability
+shap
+# Plotting
+matplotlib
+seaborn
+# Utilities
+joblib
