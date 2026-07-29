@@ -126,25 +126,30 @@ Windows note: if activation is blocked, run once
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then activate again. If
 status messages fail to print, set `$env:PYTHONUTF8 = 1` before running.
 
-## 4. Get the datasets
+## 4. Datasets
 
-The datasets are not included (large, restricted redistribution). Download each
-and place the files exactly as shown:
+The three benchmark datasets are provided with this submission, so the project
+can be run without external downloads. Place them under `data/raw/` exactly as
+shown below (if supplied as a zip, extract it there):
 
-```
-data/raw/
-├── KDDTrain+.txt                          # NSL-KDD (train)
-├── KDDTest+.txt                           # NSL-KDD (unseen-attack test)
-├── UNSW-NB15/
-│   ├── UNSW-NB15_1.csv ... UNSW-NB15_4.csv
-│   └── NUSW-NB15_features.csv             # note the "NUSW" spelling
-└── MachineLearningCVE/
-    └── *.csv                              # CICIDS2017 day CSVs
-```
+    data/raw/
+    ├── KDDTrain+.txt                          # NSL-KDD (train)
+    ├── KDDTest+.txt                           # NSL-KDD (unseen-attack test)
+    ├── UNSW-NB15/
+    │   ├── UNSW-NB15_1.csv ... UNSW-NB15_4.csv
+    │   └── NUSW-NB15_features.csv             # note the "NUSW" spelling
+    └── MachineLearningCVE/
+        └── *.csv                              # CICIDS2017 day CSVs
 
-Sources: NSL-KDD (University of New Brunswick), UNSW-NB15 (UNSW Canberra /
-Australian Centre for Cyber Security), CICIDS2017 (Canadian Institute for
-Cybersecurity). Paths can be adjusted in `src/config.py`.
+The datasets are large and their redistribution is restricted, so they are not
+committed to this Git repository; they are provided separately with the
+submission. Official sources, for reference and further reading:
+
+- **NSL-KDD** — https://www.kaggle.com/datasets/hassan06/nslkdd
+- **UNSW-NB15** — https://research.unsw.edu.au/projects/unsw-nb15-dataset
+- **CICIDS2017** — https://www.unb.ca/cic/datasets/ids-2017.html
+
+Paths can be adjusted in `src/config.py`.
 
 ## 5. Run the project
 
