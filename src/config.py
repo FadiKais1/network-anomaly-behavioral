@@ -16,7 +16,14 @@ Structure
     DATASETS — per-dataset settings (label columns, log-transform targets)
 """
 
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 from pathlib import Path
+
 
 
 # ══════════════════════════════════════════════════════════════════════════════
