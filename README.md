@@ -18,14 +18,14 @@ non-behavioral flow-context features?*
 
 | Model | Behavioral F1 | Combined F1 | Combined FPR |
 |-------|:---:|:---:|:---:|
-| **Random Forest** | 97.5% | **98.4%** | **0.56%** |
-| XGBoost | 96.9% | 97.6% | 0.84% |
-| GraphSAGE (GNN) | 91.3% | 93.3% | 2.35% |
-| Autoencoder (unsupervised) | 61.4% | 62.7% | 9.7% |
+| **Random Forest** | 97.4% | **98.4%** | **0.61%** |
+| XGBoost | 97.0% | 97.7% | 0.61% |
+| GraphSAGE (GNN) | 91.6% | 93.5% | 2.40% |
+| Autoencoder (unsupervised) | 69.8% | 71.0% | 1.11% |
 | Naive Bayes | 66.6% | 69.4% | 14.5% |
-| Isolation Forest | 40.8% | 38.7% | 12.7% |
+| Isolation Forest | 38.7% | 42.1% | 12.5% |
 
-- Behavioral features carry ~86% of the model's decisions (SHAP).
+- Behavioral features carry **84.6%** of the model's decisions (SHAP).
 - Non-behavioral features alone reach only ~70% F1, at a much higher FPR.
 - Every learned transform is fitted on the training split only, so scores reflect
   genuine generalization; the decision threshold is tuned on the training set.
@@ -92,7 +92,9 @@ network-anomaly-behavioral/
 
 ## 2. Prerequisites
 
-- **Python 3.10, 3.11, or 3.12.** If installation fails on a very new version, use 3.12.
+- **Python 3.10, 3.11, or 3.12 recommended.** Newer versions (e.g. 3.14) also work
+  once the dependencies install; if a package fails to build on a very new
+  version, use 3.12.
 - ~8 GB RAM. No GPU or PyTorch needed.
 
 Check your version (on Windows the command is usually `py`):
@@ -102,20 +104,32 @@ py --version
 
 ## 3. Environment setup
 
+Windows (PowerShell):
+```powershell
+cd network-anomaly-behavioral
+py -m venv venv
+venv\Scripts\activate
+py -m pip install --upgrade pip
+py -m pip install -r requirements.txt
+```
+
+macOS / Linux:
 ```bash
 cd network-anomaly-behavioral
-python -m venv venv                 # Windows:  py -m venv venv
-source venv/bin/activate            # Windows PowerShell:  venv\Scripts\activate
+python -m venv venv
+source venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Windows: if activation is blocked, run once
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then activate again.
+Windows note: if activation is blocked, run once
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then activate again. If
+status messages fail to print, set `$env:PYTHONUTF8 = 1` before running.
 
 ## 4. Get the datasets
 
-Not included (large, restricted redistribution). Download each and place as shown:
+The datasets are not included (large, restricted redistribution). Download each
+and place the files exactly as shown:
 
 ```
 data/raw/
@@ -128,28 +142,37 @@ data/raw/
     └── *.csv                              # CICIDS2017 day CSVs
 ```
 
-Sources: NSL-KDD (UNB), UNSW-NB15 (ACCS), CICIDS2017 (CIC). Paths in `src/config.py`.
+Sources: NSL-KDD (University of New Brunswick), UNSW-NB15 (UNSW Canberra /
+Australian Centre for Cyber Security), CICIDS2017 (Canadian Institute for
+Cybersecurity). Paths can be adjusted in `src/config.py`.
 
 ## 5. Run the project
 
-From the repository root, in order:
+From the repository root, in order (use `py` on Windows, `python` on macOS/Linux):
 
 ```bash
 # 1. build the dataset + exploratory analysis + quality checks
-python main.py --stage all
+py main.py --stage all
 
 # 2. supervised models (main results): RF / XGBoost / NB on the 3 feature sets
-python experiments/train_supervised_models.py
+py experiments/train_supervised_models.py
 
-# 3. the other models
-python experiments/train_graph_model.py
-python experiments/train_autoencoder.py
+# 3. the wider feature-set comparison (also saves the models SHAP needs)
+py experiments/compare_feature_sets.py
 
-# 4. analyses used in the report
-python experiments/feature_attribution_shap.py
-python experiments/evaluate_zero_day.py
-python experiments/evaluate_cross_dataset.py
+# 4. the other models
+py experiments/train_graph_model.py
+py experiments/train_autoencoder.py
+
+# 5. analyses used in the report
+py experiments/feature_attribution_shap.py
+py experiments/evaluate_zero_day.py
+py experiments/evaluate_cross_dataset.py
 ```
+
+`main.py` must run first — it creates the processed files every experiment reads.
+Run `compare_feature_sets.py` before `feature_attribution_shap.py`, since SHAP
+loads the models it saves.
 
 ## 6. Where results appear
 
@@ -163,15 +186,16 @@ python experiments/evaluate_cross_dataset.py
 
 ## 7. Notes on scope
 
-- A fixed random seed makes runs repeatable.
-- For tractability on a single CPU the datasets are stratified-sampled and the
-  tuning grids are compact; raise the sample sizes and grids in `src/config.py`
-  and `src/models/classifiers.py` for larger runs.
+- A fixed random seed (`random_state=42`) makes runs repeatable.
+- The supervised comparison uses a stratified 50,000-flow subsample
+  (40,000 train / 10,000 test) for tractability on a single CPU; raise the
+  sample sizes and tuning grids in `src/config.py` and
+  `src/models/classifiers.py` for larger runs.
 - Imputed values are clipped to each feature's observed range for stability.
 - Pooled performance is strong; cross-network transfer is limited and discussed
   openly in the report.
 
 ## 8. Report
 
-`report/main.tex` with figures in `report/figures/`. Compile with Overleaf or
-`pdflatex main.tex`.
+The written report is in `report/main.tex`, with figures in `report/figures/`.
+Compile with Overleaf or `pdflatex main.tex`.
