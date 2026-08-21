@@ -1,7 +1,7 @@
 # Improving Network Anomaly Detection Using Behavioral Features
 ### A Cross-Dataset Study
 
-**Author:** Fadi Kees — Data Science Laboratory, University of Haifa (ID 324222512)
+**Author:** Fadi Kees — Data Science Laboratory, University of Haifa 
 
 This project tests whether **behavioral** network features — describing *how* a
 connection behaves (byte/packet rates, timing, error rates) — detect malicious
